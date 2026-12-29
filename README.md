@@ -1,5 +1,5 @@
 # Duckling Dash
 
-Drag the duck's head around the saws to reach the fish. 8 levels.
+One puzzle: drag the duck's head, wrap its rope-neck around the blocks, thread it between the saws and reach the fish.
 
 Built entirely with GPT-6.3 Astra on GMI Cloud.
