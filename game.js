@@ -5,33 +5,39 @@
   // and an original obstacle arrangement tuned for a taut neck.
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d', { alpha: false });
-  const W = 360, H = 640, TAU = Math.PI * 2;
-  const ROOT = { x: 65, y: 151 };
-  const HOME = { x: 79, y: 124 };
-  const HEAD = 14, NECK = 7.5;
+  const W = 440, H = 800, TAU = Math.PI * 2;
+  const FIELD_Y = 110;
+  const ROOT = { x: 105, y: 62 + FIELD_Y };
+  const HOME = { ...ROOT };
+  const HEAD = 21, NECK = 10;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const point = (x, y) => ({ x, y });
-  const rect = (x, y, w, h, crate = false) => ({ x, y, w, h, crate });
+  const rect = (x, y, w, h) => ({ x, y: y + FIELD_Y, w, h });
   const C = {
     sky: '#a6e5f5', ink: '#24465b', yellow: '#ffdf3f',
     light: '#fff18a', dark: '#ad681f', red: '#f04458',
-    mortar: '#ffdab1', brick: '#913d30', white: '#fffef4'
+    mortar: '#ffe1bf', brick: '#84372b', white: '#fffef4'
   };
 
   const walls = [
-    rect(0, 176, 120, 100),
-    rect(0, 276, 120, 30),
-    rect(0, 306, 14, 86),
-    rect(0, 392, 120, 38)
+    rect(0, 152, 175, 163),
+    rect(0, 315, 18, 210),
+    rect(0, 462, 175, 63),
+    rect(140, 378, 35, 84)
   ];
-  const crates = [rect(244, 196, 36, 36, true), rect(244, 302, 36, 36, true)];
-  const solids = [...walls, ...crates];
-  const saws = [{ x: 148, y: 257, r: 22 }, { x: 148, y: 386, r: 22 }];
-  const pool = rect(14, 306, 106, 86);
-  const goal = point(67, 348);
+  const A = rect(335, 188, 60, 60);
+  const B = rect(335, 355, 60, 60);
+  const blocks = [A, B];
+  const solids = [...walls, ...blocks];
+  const saws = [
+    { x: 218, y: 288 + FIELD_Y, r: 40 },
+    { x: 218, y: 425 + FIELD_Y, r: 38 }
+  ];
+  const pool = rect(18, 378, 122, 84);
+  const goal = point(79, 420 + FIELD_Y);
 
   // The collision hull is expanded by the rope radius. Its convex vertices
   // are the only possible bends; no sampled finger history forms the neck.
@@ -59,15 +65,10 @@
     hudW = r.width / hudScale;
     hudH = r.height / hudScale;
 
-    // Fit the puzzle independently of the screen-anchored HUD.
-    const fieldTop = 101, fieldBottom = 433;
-    const fieldHeight = fieldBottom - fieldTop;
-    const topLimit = 64 * hudScale;
-    const bottomLimit = r.height - 184 * hudScale;
-    scale = Math.max(0.001, Math.min(r.width * 0.92 / 300, (bottomLimit - topLimit) / fieldHeight));
-    ox = 0;
-    oy = clamp(r.height * 0.45 - (fieldTop + fieldBottom) * scale / 2,
-      topLimit - fieldTop * scale, bottomLimit - fieldBottom * scale);
+    // Fill portrait screens edge to edge, cropping only unused sky.
+    scale = Math.max(0.001, Math.min(r.width / W, r.height / 680));
+    ox = (r.width - W * scale) / 2;
+    oy = (r.height - H * scale) / 2;
   }
   function toScreen(x, y) {
     const r = canvas.getBoundingClientRect();
@@ -177,7 +178,7 @@
   const clear = (a, b) => !hulls.some(h => through(a, b, h));
 
   function fitHead(p) {
-    const q = point(clamp(p.x, HEAD + 2, W - HEAD - 2), clamp(p.y, 68, H - 24));
+    const q = point(clamp(p.x, HEAD + 1, W - HEAD - 1), clamp(p.y, 68, H - 24));
     for (let k = 0; k < 3; k++) {
       for (const b of solids) {
         const x = clamp(q.x, b.x, b.x + b.w), y = clamp(q.y, b.y, b.y + b.h);
@@ -192,7 +193,7 @@
           q.x = sides[0][1]; q.y = sides[0][2];
         }
       }
-      q.x = clamp(q.x, HEAD + 2, W - HEAD - 2);
+      q.x = clamp(q.x, HEAD + 1, W - HEAD - 1);
       q.y = clamp(q.y, 68, H - 24);
     }
     return q;
@@ -304,8 +305,8 @@
       direction = Math.atan2(next.y - old.y, next.x - old.x);
       head = next;
       if (hitsSaw(old)) { lose(); break; }
-      if (head.x <= pool.x + pool.w - 6 && head.x >= pool.x &&
-          head.y >= pool.y + HEAD && head.y <= pool.y + pool.h - HEAD) {
+      if (head.x >= pool.x + HEAD && head.x <= pool.x + pool.w - HEAD &&
+          head.y >= pool.y - 6 && head.y <= pool.y + pool.h) {
         win(); break;
       }
     }
@@ -339,7 +340,7 @@
       timer = 0; state = outcome ? 'result' : 'idle';
       if (outcome === 'win') {
         sfx('win');
-        for (let i = 0; i < 7; i++) burst(20 + i * 53, 265 + Math.random() * 100, 'confetti', 19);
+        for (let i = 0; i < 8; i++) burst(20 + i * 57, 330 + Math.random() * 110, 'confetti', 19);
       } else if (outcome === 'lose') sfx('sad');
     }
   }
@@ -436,71 +437,59 @@
   }
   function wall(b) {
     const { x, y, w, h } = b;
-    const rows = Math.max(2, Math.round(h / 19)), rh = (h - 2) / rows, bw = 36;
-    const palette = ['#e9583d', '#f26a43', '#df4f37', '#ef5c3b', '#f47448', '#e55339'];
-    box(x, y, w, h, 2, C.mortar, C.brick, 2);
-    ctx.save(); rounded(x + 1, y + 1, w - 2, h - 2, 1); ctx.clip();
-    for (let row = 0; row < rows; row++) {
-      const by = y + 1 + row * rh;
-      for (let col = 0; col <= Math.ceil(w / bw) + 1; col++) {
-        const bx = x + col * bw - (row % 2 ? bw / 2 : 0);
-        const seed = Math.abs(col * 13 + row * 17 + Math.floor(y * 0.2));
-        box(bx + 1, by + 1, bw - 2, rh - 2, 2, palette[seed % palette.length]);
-        line([bx + 3, by + 3, bx + bw - 4, by + 3], '#ffa27c', 1.4);
-        line([bx + 3, by + rh - 3, bx + bw - 3, by + rh - 3], '#c74430', 1.4);
-        if (seed % 3 === 0) {
-          ellipse(bx + 9 + seed % 9, by + rh * 0.56, 2.3, 0.9, '#b64832');
-          circle(bx + 22, by + rh * 0.61, 0.8, '#b64832');
-        }
-      }
-    }
-    ctx.restore(); box(x, y, w, h, 2, null, C.brick, 2);
-    line([x + 2, y + 1.5, x + w - 2, y + 1.5], '#ffac80', 1.2);
-  }
-  function drawCrate(b) {
-    const { x, y, w, h } = b;
-    if (wraps.some(p => p.owner === b)) {
-      ctx.save(); ctx.shadowColor = '#fff000'; ctx.shadowBlur = 15 * scale * dpr;
-      box(x - 3.5, y - 3.5, w + 7, h + 7, 6, '#ffe72f', '#fff62f', 5);
+    const rows = Math.max(2, Math.round(h / 20)), rh = h / rows, bw = 39;
+    const palette = ['#f45231', '#fa6138', '#eb492c', '#f85832', '#ff693d', '#ed5030'];
+    if (blocks.includes(b) && wraps.some(p => p.owner === b)) {
+      ctx.save();
+      ctx.shadowColor = '#ffed00'; ctx.shadowBlur = 17 * scale * dpr;
+      box(x - 5, y - 5, w + 10, h + 10, 5, '#ffea00', '#fff431', 5);
       ctx.restore();
     }
-    box(x, y + 2, w, h, 4, '#a16f43');
-    box(x, y, w, h, 4, '#e68b38', '#854d32', 2.4);
-    for (let i = 0; i < 4; i++) {
-      const px = x + 4 + i * (w - 8) / 4;
-      box(px, y + 4, (w - 8) / 4 - 1, h - 8, 1, i % 2 ? '#f5a34b' : '#db8139');
-      line([px + 2, y + 7, px + 2, y + h - 7], '#bf7038', 0.9);
+    box(x, y, w, h, 1, C.mortar);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    for (let row = 0; row < rows; row++) {
+      const by = y + row * rh;
+      for (let col = 0; col <= Math.ceil(w / bw); col++) {
+        const bx = x + col * bw - (row % 2 ? bw / 2 : 0);
+        const seed = Math.abs(col * 13 + row * 17 + Math.floor(y * 0.2));
+        box(bx + 0.8, by + 0.8, bw - 1.6, rh - 1.6, 1, palette[seed % palette.length]);
+        line([bx + 2, by + 2.1, bx + bw - 2, by + 2.1], '#ff9264', 1.1);
+        line([bx + 2, by + rh - 2, bx + bw - 2, by + rh - 2], '#d63e27', 1.2);
+      }
     }
-    for (const [color, width] of [['#99562e', 7], ['#ffbf68', 4.5]]) {
-      line([x + 5, y + 5, x + w - 5, y + h - 5], color, width);
-      line([x + 5, y + h - 5, x + w - 5, y + 5], color, width);
-    }
-    box(x + 2, y + 2, w - 4, h - 4, 2, null, '#ffca7b', 2.5);
-    for (const px of [x + 5, x + w - 5]) for (const py of [y + 5, y + h - 5]) {
-      circle(px, py, 1.5, '#835332'); circle(px - 0.4, py - 0.4, 0.5, '#ead0a3');
-    }
+    ctx.restore();
+    box(x, y, w, h, 1, null, C.brick, blocks.includes(b) ? 3.2 : 2.5);
   }
   function saw(s, index) {
     const { x, y, r } = s;
     ctx.save(); ctx.translate(x, y);
-    circle(1, 3, r * 0.82, 'rgba(47,83,109,.2)');
+    circle(1, 4, r * 0.86, 'rgba(47,83,109,.18)');
     ctx.rotate(time * (index ? -3.7 : 3.7));
     const p = [];
-    for (let i = 0; i < 14; i++) {
-      for (const [f, m] of [[0, 0.73], [0.16, 1], [0.34, 0.98], [0.82, 0.74]]) {
-        const a = (i + f) * TAU / 14;
+    const teeth = 16;
+    for (let i = 0; i < teeth; i++) {
+      for (const [f, m] of [[0, 0.76], [0.23, 1], [0.38, 0.97], [0.86, 0.77]]) {
+        const a = (i + f) * TAU / teeth;
         p.push(Math.cos(a) * r * m, Math.sin(a) * r * m);
       }
     }
-    polygon(p, '#e7e4fa', '#51476e', 1.7);
-    circle(0, 0, r * 0.74, '#a49aba', '#64597f', 1.4);
+    polygon(p, '#c5c8d0', '#515064', 2);
+    for (let i = 0; i < teeth; i++) {
+      const a = (i + 0.23) * TAU / teeth;
+      line([Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78,
+        Math.cos(a) * r * 0.94, Math.sin(a) * r * 0.94], '#f4f5f8', 1.8);
+    }
+    circle(0, 0, r * 0.74, '#a5a9b4', '#777b8b', 1.6);
+    circle(0, 0, r * 0.64, '#cdd0d7', '#e8eaf0', 1.8);
     for (let i = 0; i < 6; i++) {
       const a = i * TAU / 6;
-      circle(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, r * 0.1, '#625777');
+      circle(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, 2.5, '#646779');
     }
-    circle(0, 0, r * 0.34, '#78678f', '#4d4363', 1.5);
-    circle(0, 0, r * 0.16, '#f5eef9', '#54486e', 1);
-    ctx.restore(); arc(x, y, r * 0.71, 3.6, 5.2, '#edeafa', 1.7);
+    circle(0, 0, r * 0.42, '#ff8a21', '#493e64', 2);
+    circle(0, 0, r * 0.31, '#39335e', '#ffbf52', 1.5);
+    circle(0, 0, r * 0.13, '#69628a', '#262343', 1.4);
+    ctx.restore();
+    arc(x, y, r * 0.7, 3.6, 5.2, '#f1f3f7', 2);
   }
   function fish(x, y, s = 1) {
     ctx.save(); ctx.translate(x, y + Math.sin(time * 3.7) * 1.8 * s); ctx.scale(s, s);
@@ -516,28 +505,17 @@
     const { x, y, w, h } = pool;
     const top = y + h * drain;
     if (drain < 1) {
-      ctx.save(); ctx.beginPath(); ctx.rect(x, top, w, y + h - top); ctx.clip();
-      box(x, y, w, h, 0, '#47bdec');
-      box(x + 3, y + 3, w - 6, h - 6, 6, '#65dafa');
-      for (let j = 0; j < 7; j++) {
-        const p = [];
-        for (let i = 0; i <= w; i += 2) p.push(x + i, y + 6 + j * 13 + Math.sin(i * 0.16 + time * 2 + j) * 1.8);
-        line(p, j % 2 ? '#52bde8' : '#a3eaff', 2);
-      }
-      for (let i = 0; i < 5; i++) {
-        const f = (time * 0.38 + i * 0.21) % 1;
-        circle(31 + (i % 2) * 12 + Math.sin(f * 6 + i) * 3, y + h - f * h, 3 - f * 1.6, null, '#effcff', 1.2);
-      }
-      line([x, top + 2, x + w, top + 2], '#eaffff', 2.5); ctx.restore();
+      box(x, top, w, y + h - top, 0, '#26b7fa');
+      line([x, top + 1, x + w, top + 1], '#8ceaff', 2);
     }
-    if (outcome !== 'win') fish(goal.x, goal.y, 1.23);
+    if (outcome !== 'win') fish(goal.x, goal.y, 2.4);
     else if (state === 'chomp') {
       const f = clamp(timer / 0.24, 0, 1);
-      if (f < 1) fish(mix(goal.x, head.x - 13, f), mix(goal.y, head.y + 5, f), 1.23 * (1 - f));
+      if (f < 1) fish(mix(goal.x, head.x - 19, f), mix(goal.y, head.y + 8, f), 2.4 * (1 - f));
     }
   }
   function duckBody() {
-    ctx.save(); ctx.translate(56, 157);
+    ctx.save(); ctx.translate(77, 121.5 + FIELD_Y); ctx.scale(1.6, 1.6);
     ellipse(-2, 19, 26, 4, 'rgba(39,102,98,.24)');
     ellipse(-9, 16, 9, 3.1, '#f79035', '#a85d25', 1.5);
     ellipse(10, 16, 9, 3.1, '#f79035', '#a85d25', 1.5);
@@ -551,6 +529,9 @@
   }
   function duckHead(mood) {
     ctx.save(); ctx.translate(head.x, head.y);
+    // Compress slightly in the narrow passage beside the brick squares.
+    const artScale = head.x > 395 && head.y >= A.y - 24 && head.y <= B.y + B.h + 24 ? 1.28 : 1.55;
+    ctx.scale(artScale, artScale);
     const angle = state === 'idle' || state === 'result' ? 0 : direction;
     if (Math.cos(angle) < -0.05) ctx.scale(-1, 1);
     ctx.rotate(clamp(Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle))) * 0.63, -0.87, 0.87));
@@ -583,12 +564,12 @@
     }
   }
   function drawDuck() {
-    duckBody();
     const red = outcome === 'lose' && state !== 'result';
-    const p = rope().flatMap(q => [q.x, q.y]);
+    const p = [92, 116 + FIELD_Y, 102, 96 + FIELD_Y, ...rope().flatMap(q => [q.x, q.y])];
     line(p, red ? '#b52d45' : C.dark, NECK * 2);
-    line(p, red ? '#ff4359' : C.yellow, NECK * 2 - 3.6);
-    line(p.map(v => v - 1.8), red ? '#ff98a1' : '#ffef87', 2.5);
+    line(p, red ? '#ff4359' : C.yellow, NECK * 2 - 4.5);
+    line(p.map(v => v - 2.4), red ? '#ff98a1' : '#ffef87', 3.2);
+    duckBody();
     if (state === 'hit' && Math.floor(timer * 25) % 2 === 0) line(p, '#ff99a3', 7);
     const mood = red ? 'hit' : outcome === 'win' ? 'happy' : outcome === 'lose' ? 'sad' : 'normal';
     duckHead(mood);
@@ -627,7 +608,7 @@
     ctx.save(); ctx.translate(hudW - 48, 32); ctx.rotate(-0.07);
     text('HARD', 0, 2, 19, '#77bfce', 1000);
     text('HARD', 0, 0, 19, C.ink, 1000); ctx.restore();
-    ctx.save(); ctx.translate((hudW - W) / 2, hudH - H + 22);
+    ctx.save(); ctx.translate((hudW - 360) / 2, hudH - 600);
     if (hintTime > 0 && state === 'idle') {
       ctx.save(); ctx.globalAlpha = Math.min(1, hintTime * 2);
       box(35, 485, 290, 40, 20, '#ffffffd9', '#6cbace', 1.5);
@@ -659,11 +640,11 @@
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.save();
     if (state === 'hit') ctx.translate(Math.sin(timer * 120) * 2, Math.cos(timer * 105) * 2);
-    water(); walls.forEach(wall); crates.forEach(drawCrate); saws.forEach(saw); drawDuck();
+    water(); walls.forEach(wall); blocks.forEach(wall); saws.forEach(saw); drawDuck();
     ctx.restore();
     if (hintTime > 0 && state === 'idle') {
       ctx.save(); ctx.globalAlpha = Math.min(1, hintTime * 2);
-      circle(HOME.x, HOME.y, 24 + Math.sin(time * 4) * 3, null, '#ffffffc9', 2.5);
+      circle(HOME.x, HOME.y, 37 + Math.sin(time * 4) * 4, null, '#ffffffc9', 3);
       ctx.restore();
     }
     drawParticles();
@@ -674,7 +655,7 @@
   function buttonAt(p) {
     if (dist(p, point(28, 30)) <= 22) return 'restart';
     if (dist(p, point(75, 30)) <= 22) return 'sound';
-    const x = p.x - (hudW - W) / 2, y = p.y - (hudH - H + 22);
+    const x = p.x - (hudW - 360) / 2, y = p.y - (hudH - 600);
     if (state === 'result' && outcome === 'win' && x >= 79 && x <= 281 && y >= 502 && y <= 563) return 'again';
     return '';
   }
@@ -708,7 +689,7 @@
     // swept corners even when several pointer samples arrive in one frame.
     if (dist(head, target) > 0.01) advance(target);
     if (state !== 'drag') return;
-    target = point(clamp(head.x + dx, HEAD + 2, W - HEAD - 2), clamp(head.y + dy, 68, H - 24));
+    target = point(clamp(head.x + dx, HEAD + 1, W - HEAD - 1), clamp(head.y + dy, 68, H - 24));
     const d = dist(head, target);
     if (d > 5) {
       const f = (d - 5) / d;
@@ -765,16 +746,37 @@
     else if ((e.key === 'Enter' || e.key === ' ') && state === 'result') { e.preventDefault(); reset(); }
   });
 
-  // Client-coordinate conversion and a relative-drag reference route.
-  const solution = [
-    [79, 124], [155, 124], [228, 124], [306, 124],
-    [313, 161], [313, 213], [313, 266], [313, 319],
-    [313, 366], [287, 372], [250, 372], [220, 365],
-    [207, 341], [194, 327], [169, 326], [148, 326],
-    [128, 326], [110, 326], [88, 336], [67, 348]
-  ].map(([x, y]) => point(x, y));
+  // Reference finger paths are exposed in final logical coordinates.
+  const route = coords => coords.map(([x, y]) => point(x, y + FIELD_Y));
+  const pastA = [
+    [105, 62], [190, 62], [285, 62], [365, 75],
+    [418, 110], [418, 165], [418, 218], [418, 273],
+    [405, 290], [370, 302], [330, 306], [305, 310]
+  ];
+  const solution = route([
+    ...pastA,
+    [305, 335], [305, 353], [305, 381],
+    // A shallow dip alone unwinds when pulling left. Loop around B
+    // so its upper-left corner physically supports the returning rope.
+    [305, 420], [305, 450], [350, 450], [395, 450],
+    [418, 450], [418, 400], [418, 350], [418, 315],
+    [380, 315], [340, 315], [305, 315], [305, 353],
+    [280, 353], [250, 353], [218, 353], [196, 353],
+    [175, 353], [148, 353], [115, 353], [90, 353],
+    [85, 365], [79, 390], [79, 420]
+  ]);
+  const fails = [
+    route([[105, 62], [79, 420]]),
+    route([...pastA, [79, 420]]),
+    route([
+      [105, 62], [190, 62], [285, 62], [365, 75],
+      [418, 110], [418, 218], [418, 310], [418, 405],
+      [418, 480], [395, 500], [300, 500], [218, 500],
+      [196, 480], [150, 450], [79, 420]
+    ])
+  ];
   window.__duck = {
-    solution, toScreen,
+    solution, fails, toScreen,
     get state() {
       return { state, outcome, head: { ...head }, soundOn,
         wraps: wraps.map(p => ({ x: p.x, y: p.y, sign: p.sign })),
